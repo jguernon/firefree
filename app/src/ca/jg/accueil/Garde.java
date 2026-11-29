@@ -218,9 +218,31 @@ public class Garde extends AccessibilityService {
         }
     }
 
-    static List<String> recents(Context c) {
+    /** La rangée d'Amazon telle que lue (ici ou par la synchro). */
+    static List<String> recentsAmazon(Context c) {
         String v = c.getSharedPreferences("recents", MODE_PRIVATE).getString("titres", "");
         return v.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(v.split("\n")));
+    }
+
+    /** « À reprendre » : ce qu'on a regardé sur une des télés d'abord, puis la rangée d'Amazon. */
+    static List<String> recents(Context c) {
+        List<String> l = new ArrayList<>();
+        for (String[] v : Synchro.vus(c)) if (l.size() < 6 && !contient(l, v[0])) l.add(v[0]);
+        for (String t : recentsAmazon(c)) if (l.size() < 12 && !contient(l, t)) l.add(t);
+        return l;
+    }
+
+    private static String cle(String t) {
+        return t.toLowerCase().replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    private static boolean contient(List<String> l, String t) {
+        String k = cle(t);
+        for (String x : l) {
+            String y = cle(x);
+            if (y.equals(k) || y.startsWith(k + " ") || k.startsWith(y + " ")) return true;
+        }
+        return false;
     }
 
     private AccessibilityNodeInfo chercher(AccessibilityNodeInfo n, String voulu, boolean prefixe, int prof) {
@@ -275,7 +297,7 @@ public class Garde extends AccessibilityService {
 
     /** Accueil d'Amazon dont les tuiles n'ont pas de titre : la tuile au même rang dans « Next up ». */
     private AccessibilityNodeInfo tuileAuRang(String titre) {
-        int rang = recents(this).indexOf(titre);
+        int rang = recentsAmazon(this).indexOf(titre);
         AccessibilityNodeInfo r = racineAmazon();
         if (rang < 0 || r == null) return null;
         List<AccessibilityNodeInfo> l = new ArrayList<>();

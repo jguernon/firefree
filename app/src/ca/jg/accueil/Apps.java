@@ -107,6 +107,24 @@ final class Apps {
         } catch (Exception e) { Log.w(Garde.T, "reglages", e); }
     }
 
+    /** Un titre vu dans Prime Video : on rouvre sa fiche (bouton Reprendre au bon épisode). */
+    static boolean ouvrirVu(Context c, String titre) {
+        for (String[] v : Synchro.vus(c)) {
+            if (!v[0].equals(titre) || v[1].isEmpty()) continue;
+            try {
+                c.startActivity(new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://app.primevideo.com/detail?gti=" + v[1]))
+                        .setPackage("com.amazon.firebat").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                Garde g = Garde.instance;
+                if (g != null) g.cacherVoileBientot();
+                Veilleur w = Veilleur.instance;
+                if (w != null) w.cacherVoileBientot();
+                return true;
+            } catch (Exception e) { Log.w(Garde.T, "prime " + v[1], e); }
+        }
+        return false;
+    }
+
     /** L'accueil d'Amazon, laissé tranquille 5 minutes (Alexa, magasin d'apps…). */
     static void amazon(Context c) {
         Garde.pauseCourte(5 * 60_000);

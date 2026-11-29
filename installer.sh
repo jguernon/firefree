@@ -15,6 +15,13 @@ fi
 $A install -r .cache/accueil.apk
 $A shell settings put secure enabled_accessibility_services ca.jg.accueil/.Garde
 $A shell settings put secure accessibility_enabled 1
+# ce qui joue (titres Prime Video, etc.) pour « À reprendre »
+# (retiré puis remis : après une mise à jour de l'app, le système ne la reconnecte pas toujours)
+$A shell cmd notification disallow_listener ca.jg.accueil/ca.jg.accueil.Ecoute >/dev/null 2>&1
+$A shell cmd notification allow_listener ca.jg.accueil/ca.jg.accueil.Ecoute >/dev/null 2>&1
+L=$($A shell settings get secure enabled_notification_listeners | tr -d '\r')
+case "$L" in *ca.jg.accueil.Ecoute*) ;; null|"") $A shell settings put secure enabled_notification_listeners ca.jg.accueil/ca.jg.accueil.Ecoute ;;
+  *) $A shell settings put secure enabled_notification_listeners "$L:ca.jg.accueil/ca.jg.accueil.Ecoute" ;; esac
 # Fire OS 6 (refuse l'accessibilité) : journal système + fenêtre superposée
 if [ "$($A shell getprop ro.build.version.sdk | tr -d '\r')" -lt 26 ]; then
   $A shell pm grant ca.jg.accueil android.permission.READ_LOGS

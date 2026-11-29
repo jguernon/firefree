@@ -24,7 +24,7 @@ import java.util.concurrent.Executors;
  * les autres (accueil d'Amazon plus ancien, Fire OS 6) prennent la plus récente.
  */
 final class Synchro {
-    static final String SERVEUR = "http://192.168.7.69:8791/reprendre";
+    static final String SERVEUR = "http://192.168.7.69:8791";
     private static final ExecutorService fil = Executors.newSingleThreadExecutor();
     private static long dernierGet;
 
@@ -37,7 +37,7 @@ final class Synchro {
         fil.execute(() -> {
             try {
                 JSONObject o = new JSONObject().put("t", t).put("titres", new JSONArray(titres));
-                http("POST", o.toString());
+                http("/reprendre", o.toString());
             } catch (Throwable e) { Log.i(Garde.T, "synchro envoi : " + e); }
         });
     }
@@ -49,12 +49,16 @@ final class Synchro {
         Context app = c.getApplicationContext();
         fil.execute(() -> {
             try {
-                String r = http("GET", null);
+                String r = http("/reprendre", null);
                 if (r == null) return;
                 JSONObject o = new JSONObject(r);
+                boolean vusChanges = garderVus(app, o);
                 long t = o.optLong("t");
                 JSONArray a = o.optJSONArray("titres");
-                if (a == null || a.length() == 0 || t <= prefs(app).getLong("quand", 0)) return;
+                if (a == null || a.length() == 0 || t <= prefs(app).getLong("quand", 0)) {
+                    if (vusChanges && quand != null) quand.run();
+                    return;
+                }
                 String[] l = new String[a.length()];
                 for (int i = 0; i < l.length; i++) l[i] = a.optString(i);
                 String v = TextUtils.join("\n", l);
@@ -65,11 +69,48 @@ final class Synchro {
         });
     }
 
-    private static String http(String methode, String corps) throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(SERVEUR).openConnection();
+    /** Ce qui joue sur cette télé (titre ou identifiant Prime Video) : en tête de la liste de toute la maison. */
+    static void vu(Context c, String gti, String titre, String pkg, Runnable quand) {
+        Context app = c.getApplicationContext();
+        fil.execute(() -> {
+            try {
+                JSONObject o = new JSONObject().put("app", pkg);
+                if (gti != null) o.put("gti", gti);
+                if (titre != null) o.put("titre", titre);
+                String r = http("/vu", o.toString());
+                if (r != null && garderVus(app, new JSONObject(r)) && quand != null) quand.run();
+            } catch (Throwable e) { Log.i(Garde.T, "synchro vu : " + e); }
+        });
+    }
+
+    /** Garde la liste « vus » du serveur ; vrai si elle a changé. */
+    private static boolean garderVus(Context c, JSONObject o) {
+        JSONArray v = o.optJSONArray("vus");
+        String s = v == null ? "[]" : v.toString();
+        if (s.equals(prefs(c).getString("vus", "[]"))) return false;
+        prefs(c).edit().putString("vus", s).apply();
+        return true;
+    }
+
+    /** Titres vus ici ou sur une autre télé, du plus récent au plus ancien. */
+    static List<String[]> vus(Context c) {
+        List<String[]> l = new java.util.ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("vus", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                String t = o.optString("titre");
+                if (!t.isEmpty()) l.add(new String[]{t, o.optString("gti"), o.optString("app")});
+            }
+        } catch (Exception ignored) { }
+        return l;
+    }
+
+    private static String http(String chemin, String corps) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(SERVEUR + chemin).openConnection();
         h.setConnectTimeout(3000);
-        h.setReadTimeout(5000);
-        h.setRequestMethod(methode);
+        h.setReadTimeout(20000);
+        h.setRequestMethod(corps == null ? "GET" : "POST");
         try {
             if (corps != null) {
                 h.setDoOutput(true);

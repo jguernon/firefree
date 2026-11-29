@@ -4,9 +4,12 @@
 Une télé qui lit la rangée d'Amazon envoie sa liste (POST /reprendre) ; les autres la récupèrent (GET /reprendre).
 La liste la plus récente l'emporte. Réseau local seulement. Bibliothèque standard.
 """
+import html
 import json
 import os
+import re
 import threading
+import urllib.request
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,9 +21,42 @@ verrou = threading.Lock()
 
 def lire():
     try:
-        return json.loads(FICHIER.read_text())
+        d = json.loads(FICHIER.read_text())
     except Exception:
-        return {"t": 0, "titres": []}
+        d = {"t": 0, "titres": []}
+    d.setdefault("vus", [])
+    return d
+
+
+def ecrire(d):
+    FICHIER.parent.mkdir(parents=True, exist_ok=True)
+    tmp = FICHIER.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False))
+    tmp.replace(FICHIER)
+
+
+NOMS = {}   # gti -> titre (cache)
+
+
+def titre_prime(gti):
+    """Le titre d'un identifiant Prime Video (amzn1.dv.gti...), lu sur sa page publique."""
+    if gti in NOMS:
+        return NOMS[gti]
+    try:
+        r = urllib.request.Request("https://www.primevideo.com/detail/" + gti, headers={
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36",
+            "Accept-Language": "fr-CA,fr;q=0.9,en;q=0.8"})
+        page = urllib.request.urlopen(r, timeout=15).read(400_000).decode("utf-8", "replace")
+        m = re.search(r"<title>([^<]*)</title>", page)
+        t = html.unescape(m.group(1)).strip() if m else ""
+        t = re.sub(r"^Prime Video\s*:\s*", "", t)
+        t = re.sub(r"\s*[-–]\s*(Saison|Season|Staffel|Temporada)\s*\d+\s*$", "", t)
+        if t and t.lower() != "prime video":
+            NOMS[gti] = t
+            return t
+    except Exception:
+        pass
+    return ""
 
 
 class Gestion(BaseHTTPRequestHandler):
@@ -42,6 +78,8 @@ class Gestion(BaseHTTPRequestHandler):
             self.repondre(200, lire())
 
     def do_POST(self):
+        if self.path == "/vu":
+            return self.vu()
         if self.path != "/reprendre":
             return self.repondre(404, {})
         try:
@@ -56,11 +94,33 @@ class Gestion(BaseHTTPRequestHandler):
         with verrou:
             cur = lire()
             if t > cur.get("t", 0):
-                cur = {"t": t, "titres": titres, "de": self.client_address[0]}
-                FICHIER.parent.mkdir(parents=True, exist_ok=True)
-                tmp = FICHIER.with_suffix(".tmp")
-                tmp.write_text(json.dumps(cur, ensure_ascii=False))
-                tmp.replace(FICHIER)
+                cur.update({"t": t, "titres": titres, "de": self.client_address[0]})
+                ecrire(cur)
+            self.repondre(200, cur)
+
+    def vu(self):
+        """Une télé dit ce qui joue : {gti?, titre?, app}. Le plus récent passe en tête de « vus »."""
+        try:
+            n = min(int(self.headers.get("Content-Length", "0")), 8192)
+            d = json.loads(self.rfile.read(n))
+            gti = str(d.get("gti", ""))[:80]
+            titre = str(d.get("titre", ""))[:200].strip()
+            app = str(d.get("app", ""))[:80]
+        except Exception:
+            return self.repondre(400, {})
+        if gti and not re.fullmatch(r"amzn1\.dv\.gti\.[0-9a-f-]{36}", gti):
+            return self.repondre(400, {})
+        if gti and not titre:
+            titre = titre_prime(gti)
+        if not titre:
+            return self.repondre(200, lire())
+        with verrou:
+            cur = lire()
+            cle = gti or titre.lower()
+            vus = [v for v in cur["vus"] if (v.get("gti") or v.get("titre", "").lower()) != cle]
+            vus.insert(0, {"titre": titre, "gti": gti, "app": app, "t": int(time.time() * 1000)})
+            cur["vus"] = vus[:20]
+            ecrire(cur)
             self.repondre(200, cur)
 
 

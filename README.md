@@ -26,6 +26,10 @@ expose tile titles, so a TV that can read the row posts it to a tiny server on t
 (`serveur/sync_reprendre.py`, Python standard library; `serveur/installer.sh` sets it up as a systemd user
 service) and the other TVs fetch the newest list (`Synchro.SERVEUR`). Where tiles have no title, a title is
 opened by its position in Amazon's row.
+Each TV also notes what plays for more than a minute (`Ecoute`, a notification listener reading media
+sessions): Prime Video only announces its title ID, which the server turns into a title from the public
+Prime Video page; those titles lead "Continue watching" on every TV and reopen the show in Prime Video
+(Resume button at the right episode). Netflix announces no title at all, so it can't be tracked.
 The "Accueil Amazon" tile leaves Amazon's home screen alone for 5 minutes (Alexa, Appstore…).
 
 **Fire OS 6** refuses third-party accessibility services, so there FireFree falls back to a `Veilleur` service:

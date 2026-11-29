@@ -317,6 +317,7 @@ final class Ecran extends FrameLayout {
             n.setPadding(dp(8), 0, dp(8), dp(6));
             t.addView(n, new LayoutParams(-1, -2, Gravity.BOTTOM));
             t.setOnClickListener(v -> {
+                if (Apps.ouvrirVu(getContext(), titre)) return;
                 Garde g = Garde.instance;
                 if (g != null) g.ouvrirRecent(titre); else Apps.amazon(getContext());
             });
