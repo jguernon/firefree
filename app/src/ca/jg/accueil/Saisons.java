@@ -43,6 +43,7 @@ final class Saisons {
                     "misty autumn morning", "autumn mountains"},
     };
     static final long VALIDITE = 24 * 3600_000L;
+    static final int VERSION = 2;            // à changer quand les critères changent : la télé refait sa liste
     /** Pas des paysages : gros plans d'objets, de gens, d'animaux de compagnie. */
     static final java.util.regex.Pattern PAS_PAYSAGE = java.util.regex.Pattern.compile(
             "(?i).*\\b(miniature|figurine|toy|ornament|bauble|gift|present|cookie|food|cup|mug|candle|"
@@ -81,7 +82,7 @@ final class Saisons {
         JSONObject cache = null;
         try { if (fic.exists()) cache = new JSONObject(new String(Photos.lireFichier(fic), StandardCharsets.UTF_8)); }
         catch (Exception e) { Log.w(Garde.T, "saison", e); }
-        String id = t[2] + "-" + Integer.toHexString(java.util.Arrays.toString(t).hashCode());
+        String id = t[2] + "-" + Integer.toHexString((VERSION + java.util.Arrays.toString(t)).hashCode());
         boolean frais = cache != null && id.equals(cache.optString("saison"))
                 && System.currentTimeMillis() - cache.optLong("quand") < VALIDITE;
         if (!frais) {
@@ -126,7 +127,8 @@ final class Saisons {
                     String id = o.getString("id");
                     int w = o.optInt("width"), h = o.optInt("height");
                     if (PAS_PAYSAGE.matcher(o.optString("alt_description", "") + " " + o.optString("description", "")).matches()) continue;
-                    if (!vus.add(id) || w < 3000 || h <= 0 || w / (float) h < 1.3f || w / (float) h > 2.1f) continue;
+                    // vrai 4K : l'original doit couvrir 3840x2160 une fois recadré en 16:9 (jamais agrandi)
+                    if (!vus.add(id) || w < 3840 || h < 2160 || w / (float) h < 1.3f || w / (float) h > 2.1f) continue;
                     String raw = o.getJSONObject("urls").getString("raw");
                     JSONObject u = o.optJSONObject("user");
                     JSONObject liens = o.optJSONObject("links");
