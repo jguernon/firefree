@@ -29,7 +29,10 @@ opened by its position in Amazon's row.
 Each TV also notes what plays for more than a minute (`Ecoute`, a notification listener reading media
 sessions): Prime Video only announces its title ID, which the server turns into a title from the public
 Prime Video page; those titles lead "Continue watching" on every TV and reopen the show in Prime Video
-(Resume button at the right episode). Netflix announces no title at all, so it can't be tracked.
+(Resume button at the right episode). Netflix announces no title to the system, but it speaks the selected
+title to a screen reader: `Garde` declares spoken feedback and `Voix`, a silent text-to-speech engine set as
+the default, receives what Netflix would say; the title selected right before playback is the one noted.
+Each tile shows the app's real Google Play icon (fetched and cached by the home server).
 The "Accueil Amazon" tile leaves Amazon's home screen alone for 5 minutes (Alexa, Appstore…).
 
 **Fire OS 6** refuses third-party accessibility services, so there FireFree falls back to a `Veilleur` service:
