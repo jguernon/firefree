@@ -2,7 +2,7 @@
 
 FireFree replaces the Amazon Fire TV home screen with a calm, ad-free one:
 
-- **4K landscapes** in the background with a slow Ken Burns zoom and pan (Bing's free daily UHD images from 13 markets, cross-fading every 40 s; the collection grows every day and ~100 images are kept on the device for offline use)
+- **Seasonal 4K photos** in the background with a slow Ken Burns zoom and pan, cross-fading every 40 s: snow and Christmas from late November, winter in January–February, thaw in March, spring blossoms, summer lakes and beaches, autumn colors (free [Unsplash](https://unsplash.com) photos searched by theme; ~100 images are kept on the device for offline use). Without an Unsplash key, Bing's daily UHD images are used instead.
 - **Clock and date** (French), and a caption for each landscape
 - **Search** — opens Fire TV's universal search (all services)
 - **Continue watching** — the titles from Amazon's "Next up" row, with artwork from TMDB
@@ -38,6 +38,8 @@ Requirements: Android SDK (build-tools 35, platform android-35), JDK 17, `adb`.
 mkdir -p .cache
 # optional: a TMDB API key for "Continue watching" artwork
 echo "YOUR_TMDB_KEY" > .cache/tmdb.key
+# optional: a free Unsplash access key (unsplash.com/oauth/applications) for seasonal backgrounds
+echo "YOUR_UNSPLASH_ACCESS_KEY" > .cache/unsplash.key
 # a signing keystore
 keytool -genkeypair -keystore .cache/debug.keystore -storepass android -alias androiddebugkey \
   -keypass android -keyalg RSA -dname "CN=FireFree"
@@ -56,7 +58,7 @@ The installer also disables sleep (`sleep_timeout 0`); Amazon's screensaver stil
 
 - App order: `Apps.FAVORIS`; hidden apps: `Apps.CACHEES` (`app/src/ca/jg/accueil/Apps.java`)
 - Slideshow timing: `Diaporama.DUREE`; idle fade: `Ecran.REPOS`
-- Image markets: `Photos.PAYS`
+- Seasons and their searches: `Saisons.THEMES`; Bing fallback markets: `Photos.PAYS`
 
 ## Limits
 
@@ -64,7 +66,7 @@ The installer also disables sleep (`sleep_timeout 0`); Amazon's screensaver stil
 - "Continue watching" only shows what Amazon puts in its row (Netflix doesn't share its progress).
 - The source code (identifiers and comments) is in French.
 
-Images © their respective owners, via Bing. App logos are trademarks of their owners.
+Photos from [Unsplash](https://unsplash.com) (photographer credited on screen), or © their respective owners via Bing. App logos are trademarks of their owners.
 
 ---
 

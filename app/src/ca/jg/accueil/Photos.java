@@ -31,7 +31,7 @@ final class Photos {
     static final int RESERVE = 100;              // images gardées sur la télé
     static final long RAFRAICHIR = 6 * 3600_000L;
 
-    static final class Photo { String nom, url, legende; }
+    static final class Photo { String nom, url, legende, signal; }
 
     private static List<Photo> ordre = new ArrayList<>();
     private static int pos;
@@ -46,7 +46,9 @@ final class Photos {
             Photo p = prochaine();
             if (p == null) return null;
             File f = new File(dossier, p.nom + ".jpg");
-            if (!f.exists() && (p.url == null || !telecharger(p.url, f))) continue;
+            boolean nouvelle = !f.exists();
+            if (nouvelle && (p.url == null || !telecharger(p.url, f))) continue;
+            if (nouvelle) Saisons.signaler(c, p.signal);
             Bitmap b = decoder(f, larg, haut);
             if (b != null) {
                 f.setLastModified(System.currentTimeMillis());
@@ -64,9 +66,16 @@ final class Photos {
         return ordre.get(pos++);
     }
 
-    /** Catalogue : celui gardé sur la télé + les nouveautés de Bing. */
+    /** Catalogue : la saison (Unsplash) si on a une clé ; sinon celui gardé sur la télé + les nouveautés de Bing. */
     private static void charger(Context c, File dossier) {
         chargee = System.currentTimeMillis();
+        List<Photo> saison = Saisons.catalogue(c);   // photos de la saison (Unsplash), sinon Bing
+        if (saison != null) {
+            Collections.shuffle(saison);
+            ordre = saison;
+            pos = 0;
+            return;
+        }
         File fic = new File(c.getFilesDir(), "catalogue.json");
         JSONObject cat = new JSONObject();
         try {
