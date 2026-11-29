@@ -16,7 +16,9 @@ final class Vague extends View {
     private boolean anime = true;
 
     // couches : de l'arrière (plus claire, plus haute) à l'avant (plus opaque)
-    private static final float[] HAUT = {0.00f, 0.10f, 0.20f};      // crête, en fraction de la hauteur de la vue
+    // crête, en fraction de la hauteur de la vue. Le point le plus haut est HAUT - 0,35 x AMPL : toujours > 0,
+    // sinon la vague dépasse le haut de la vue et se fait trancher à plat.
+    private static final float[] HAUT = {0.16f, 0.24f, 0.32f};
     private static final float[] AMPL = {0.07f, 0.06f, 0.05f};
     private static final float[] LONG = {1.15f, 0.85f, 1.45f};      // longueur d'onde, en largeurs d'écran
     private static final float[] VIT = {0.050f, -0.075f, 0.035f};   // tours par seconde
