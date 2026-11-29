@@ -69,10 +69,14 @@ public class Garde extends AccessibilityService {
     @Override public void onInterrupt() { }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        // tous les types sont reçus (Netflix ne parle qu'à un vrai « lecteur d'écran ») ; on n'en traite que trois
+        int ty = e.getEventType();
+        if (ty != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && ty != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                && ty != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
         CharSequence p = e.getPackageName();
         if (p == null) return;
         String pkg = p.toString();
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        if (ty == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             String cls = String.valueOf(e.getClassName());
             if (pkg.equals(Apps.AMAZON)) {
                 if (cls.contains("HomeActivity")) couvrir("fenêtre");
