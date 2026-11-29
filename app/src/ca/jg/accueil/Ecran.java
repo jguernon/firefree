@@ -63,6 +63,7 @@ final class Ecran extends FrameLayout {
         addView(vh, new LayoutParams(-1, dp(150), Gravity.TOP));
 
         vague = new Vague(c);
+        vague.flouDe(diapo);
         addView(vague, new LayoutParams(-1, dp(290), Gravity.BOTTOM));
 
         // --- haut : heure et date à gauche, recherche et légende à droite

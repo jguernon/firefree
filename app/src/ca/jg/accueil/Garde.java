@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 public class Garde extends AccessibilityService {
     static final String T = "ACCUEIL";
     static final Pattern RANGEE_RECENTS = Pattern.compile(
-            "(?i).*(next up|continue watching|keep watching|recent|récent|reprendre|à suivre|continuer).*");
+            "(?i).*(next up|continue watching|keep watching|recently watched|watch again|regardés? récemment|reprendre|à suivre|continuer).*");
 
     static volatile Garde instance;
     private static volatile long pauseJusqua;
@@ -182,6 +182,12 @@ public class Garde extends AccessibilityService {
         if (r == null) return;
         List<AccessibilityNodeInfo> l = new ArrayList<>();
         rangees(r, l, 0);
+        boolean accueil = false;
+        for (AccessibilityNodeInfo x : l) {
+            String d = desc(x).toLowerCase();
+            if (d.contains("your apps") || d.contains("vos apps") || d.contains("vos applications")) accueil = true;
+        }
+        if (!accueil) return;   // seulement l'accueil d'Amazon (pas une fiche ni un autre onglet)
         for (AccessibilityNodeInfo rangee : l) {
             String nom = desc(rangee);
             if (!RANGEE_RECENTS.matcher(nom).matches() || nom.toLowerCase().contains("sponsor")) continue;
@@ -198,7 +204,7 @@ public class Garde extends AccessibilityService {
             if (avant.startsWith(v)) return;   // lecture partielle (rangée pas encore toute chargée)
             if (!v.equals(getSharedPreferences("recents", MODE_PRIVATE).getString("titres", ""))) {
                 getSharedPreferences("recents", MODE_PRIVATE).edit().putString("titres", v).apply();
-                Log.i(T, "à reprendre : " + titres);
+                Log.i(T, "à reprendre (" + nom + ") : " + titres);
                 if (voile != null) voile.recentsChanges();
                 Accueil a = Accueil.courant;
                 if (a != null && a.ecran != null) a.ecran.recentsChanges();

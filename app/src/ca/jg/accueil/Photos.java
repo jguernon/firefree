@@ -127,7 +127,15 @@ final class Photos {
         o = new BitmapFactory.Options();
         o.inSampleSize = s;
         o.inPreferredConfig = Bitmap.Config.ARGB_8888;
-        return BitmapFactory.decodeFile(f.getPath(), o);
+        Bitmap b = BitmapFactory.decodeFile(f.getPath(), o);
+        // ramène à la taille voulue (garde la netteté au zoom sans gaspiller la mémoire)
+        if (b != null && b.getWidth() > larg * 1.25f) {
+            float k = Math.max((float) larg / b.getWidth(), (float) haut / b.getHeight());
+            Bitmap r = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
+            if (r != b) b.recycle();
+            b = r;
+        }
+        return b;
     }
 
     private static void elaguer(File dossier) {

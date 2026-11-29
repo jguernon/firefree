@@ -2,11 +2,11 @@
 
 FireFree replaces the Amazon Fire TV home screen with a calm, ad-free one:
 
-- **4K landscapes** in the background (Bing's free daily UHD images from 13 markets, cross-fading every 40 s; the collection grows every day and ~100 images are kept on the device for offline use)
+- **4K landscapes** in the background with a slow Ken Burns zoom and pan (Bing's free daily UHD images from 13 markets, cross-fading every 40 s; the collection grows every day and ~100 images are kept on the device for offline use)
 - **Clock and date** (French), and a caption for each landscape
 - **Search** — opens Fire TV's universal search (all services)
 - **Continue watching** — the titles from Amazon's "Next up" row, with artwork from TMDB
-- **Your apps in color** (their own TV banners), in a fixed order, on an animated wave
+- **Your apps in color** (their own TV banners), in a fixed order, on a soft animated wave that blurs the landscape behind it
 - When the apps row is selected, "Continue watching" shrinks and the apps move up
 - After 45 s without a key press, everything fades except the landscape and the clock
 - The screen stays on while on the home screen (no sleep)
