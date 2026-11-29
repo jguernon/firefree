@@ -227,21 +227,51 @@ public class Garde extends AccessibilityService {
     /** « À reprendre » : ce qu'on a regardé sur une des télés d'abord, puis la rangée d'Amazon. */
     static List<String> recents(Context c) {
         List<String> l = new ArrayList<>();
-        for (String[] v : Synchro.vus(c)) if (l.size() < 6 && !contient(l, v[0])) l.add(v[0]);
-        for (String t : recentsAmazon(c)) if (l.size() < 12 && !contient(l, t)) l.add(t);
+        List<String> amazon = recentsAmazon(c);
+        for (String[] v : Synchro.vus(c)) {
+            if (l.size() >= 6) break;
+            String t = v[0];
+            for (String a : amazon) if (pareil(a, t)) { t = a; break; }   // l'orthographe d'Amazon (meilleure image)
+            if (!contient(l, t)) l.add(t);
+        }
+        for (String t : amazon) if (l.size() < 12 && !contient(l, t)) l.add(t);
         return l;
     }
 
-    private static String cle(String t) {
-        return t.toLowerCase().replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    private static String[] mots(String t) {
+        String k = t.toLowerCase().replaceAll("(?i)\\b(extended|director'?s cut|version longue|unrated)\\b", " ")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        return k.isEmpty() ? new String[0] : k.split(" ");
+    }
+
+    /** Même titre, mot à mot (le plus court est le début de l'autre), malgré une faute de frappe (« Engdame »). */
+    static boolean pareil(String a, String b) {
+        String[] x = mots(a), y = mots(b);
+        int n = Math.min(x.length, y.length);
+        if (n == 0) return false;
+        for (int i = 0; i < n; i++) {
+            String u = x[i], v = y[i];
+            if (u.equals(v)) continue;
+            boolean chiffres = u.matches(".*\\d.*") || v.matches(".*\\d.*");
+            if (chiffres || Math.min(u.length(), v.length()) < 6 || distance(u, v) > 2) return false;
+        }
+        return true;
+    }
+
+    private static int distance(String a, String b) {
+        int[] p = new int[b.length() + 1], q = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) p[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            q[0] = i;
+            for (int j = 1; j <= b.length(); j++)
+                q[j] = Math.min(Math.min(q[j - 1], p[j]) + 1, p[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+            int[] t = p; p = q; q = t;
+        }
+        return p[b.length()];
     }
 
     private static boolean contient(List<String> l, String t) {
-        String k = cle(t);
-        for (String x : l) {
-            String y = cle(x);
-            if (y.equals(k) || y.startsWith(k + " ") || k.startsWith(y + " ")) return true;
-        }
+        for (String x : l) if (pareil(x, t)) return true;
         return false;
     }
 
