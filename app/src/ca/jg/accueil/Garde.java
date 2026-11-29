@@ -45,6 +45,7 @@ public class Garde extends AccessibilityService {
     private boolean retourAuto;
 
     static void pauseCourte(long ms) { pauseJusqua = System.currentTimeMillis() + ms; }
+    static boolean enPause() { return System.currentTimeMillis() < pauseJusqua; }
 
     private final BroadcastReceiver accueilPresse = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { pauseJusqua = 0; retourAuto = false; couvrir("touche"); }

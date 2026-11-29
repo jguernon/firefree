@@ -60,6 +60,9 @@ public class Accueil extends Activity {
         ecran.reprendre();
         Garde g = Garde.instance;
         if (g != null) g.cacherVoileApres(450);
+        Veilleur v = Veilleur.instance;
+        if (v != null) v.cacherVoileApres(450);
+        Veilleur.demarrer(this);
     }
 
     @Override protected void onPause() {

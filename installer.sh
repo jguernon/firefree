@@ -15,6 +15,12 @@ fi
 $A install -r .cache/accueil.apk
 $A shell settings put secure enabled_accessibility_services ca.jg.accueil/.Garde
 $A shell settings put secure accessibility_enabled 1
+# Fire OS 6 (refuse l'accessibilité) : journal système + fenêtre superposée
+if [ "$($A shell getprop ro.build.version.sdk | tr -d '\r')" -lt 26 ]; then
+  $A shell pm grant ca.jg.accueil android.permission.READ_LOGS
+  $A shell appops set ca.jg.accueil SYSTEM_ALERT_WINDOW allow
+  $A shell am start -n ca.jg.accueil/.Accueil >/dev/null; sleep 2
+fi
 # jamais en veille ; l'accueil garde l'écran allumé, l'écran de veille d'Amazon reste pour les autres apps
 $A shell settings put secure sleep_timeout 0
 $A shell settings put system screen_off_timeout 2147483647

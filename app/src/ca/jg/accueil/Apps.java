@@ -84,11 +84,19 @@ final class Apps {
         if (g != null && g.ouvrirPendantRetenue(a)) return;
         try { c.startActivity(a.lancer); } catch (Exception e) { Log.w(Garde.T, "ouvrir " + a.pkg, e); }
         if (g != null) g.cacherVoileBientot();
+        Veilleur v = Veilleur.instance;
+        if (v != null) v.cacherVoileBientot();
     }
 
     static void recherche(Context c) {
         Garde g = Garde.instance;
-        if (g != null) g.ouvrirRecherche(); else amazon(c);
+        if (g != null) { g.ouvrirRecherche(); return; }
+        // Fire OS 6 : la recherche d'Amazon directement, sinon son accueil
+        Garde.pauseCourte(15 * 60_000);
+        try {
+            c.startActivity(new Intent("com.amazon.intent.action.SHOW_TEXT_SEARCH").setPackage(AMAZON)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) { amazon(c); }
     }
 
     static void reglages(Context c) {

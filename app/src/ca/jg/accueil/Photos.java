@@ -70,7 +70,7 @@ final class Photos {
         File fic = new File(c.getFilesDir(), "catalogue.json");
         JSONObject cat = new JSONObject();
         try {
-            if (fic.exists()) cat = new JSONObject(new String(java.nio.file.Files.readAllBytes(fic.toPath()), StandardCharsets.UTF_8));
+            if (fic.exists()) cat = new JSONObject(new String(lireFichier(fic), StandardCharsets.UTF_8));
         } catch (Exception e) { Log.w(Garde.T, "catalogue", e); }
         int avant = cat.length();
         for (String pays : PAYS) {
@@ -84,11 +84,15 @@ final class Photos {
                         String base = o.getString("urlbase");                  // /th?id=OHR.LacMoraine_FR-CA123
                         String nom = base.replaceAll(".*OHR\\.", "").replaceAll("_.*", "");
                         if (nom.isEmpty()) continue;
-                        boolean fr = pays.startsWith("fr");
+                        // légende : française d'abord, puis anglaise, puis autre langue latine ; jamais japonais ni chinois
+                        int prio = pays.startsWith("fr") ? 3 : pays.startsWith("en") ? 2
+                                : (pays.startsWith("ja") || pays.startsWith("zh")) ? 0 : 1;
                         JSONObject deja = cat.optJSONObject(nom);
-                        if (deja != null && (!fr || deja.optBoolean("fr"))) continue;   // la légende française l'emporte
-                        String leg = o.optString("copyright", "").replaceAll("\\s*\\(©.*$", "").trim();
-                        cat.put(nom, new JSONObject().put("u", "https://www.bing.com" + base + "_UHD.jpg").put("l", leg).put("fr", fr));
+                        int prioDeja = deja == null ? -1 : deja.optInt("p", deja.optBoolean("fr") ? 3 : 2);
+                        if (deja != null && deja.optString("l").matches(".*[\\u3040-\\u30ff\\u4e00-\\u9fff].*")) prioDeja = -1;
+                        if (prio <= prioDeja) continue;
+                        String leg = prio == 0 ? "" : o.optString("copyright", "").replaceAll("\\s*\\(©.*$", "").trim();
+                        cat.put(nom, new JSONObject().put("u", "https://www.bing.com" + base + "_UHD.jpg").put("l", leg).put("p", prio));
                         avant = -1;   // à réécrire
                     }
                 } catch (Exception e) { Log.i(Garde.T, "bing " + pays + " : " + e); }
@@ -172,6 +176,17 @@ final class Photos {
                 return out.toByteArray();
             }
         } finally { h.disconnect(); }
+    }
+
+    /** Android 7 n'a pas java.nio.file. */
+    static byte[] lireFichier(File f) throws Exception {
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
     }
 
     static void ecrire(File f, byte[] b) throws Exception {

@@ -94,6 +94,8 @@ final class Ecran extends FrameLayout {
         recherche = pilule(c, "⌕  Rechercher");
         recherche.setOnClickListener(v -> Apps.recherche(getContext()));
         droite.addView(recherche, new LinearLayout.LayoutParams(-2, -2));
+        // Fire OS 6 : Amazon refuse d'ouvrir sa recherche aux autres apps (le micro Alexa cherche partout)
+        if (android.os.Build.VERSION.SDK_INT < 26) recherche.setVisibility(GONE);
         legende = texte(c, "", 11, 0xCCFFFFFF);
         legende.setGravity(Gravity.END);
         legende.setMaxWidth(dp(420));

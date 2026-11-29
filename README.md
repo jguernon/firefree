@@ -11,7 +11,7 @@ FireFree replaces the Amazon Fire TV home screen with a calm, ad-free one:
 - After 45 s without a key press, everything fades except the landscape and the clock
 - The screen stays on while on the home screen (no sleep)
 
-No root, no Gradle. Tested on a Fire TV Stick 4K Max (AFTKRT, Fire OS 8.1.8.6).
+No root, no Gradle. Tested on a Fire TV Stick 4K Max (AFTKRT, Fire OS 8.1.8.6) and a Fire TV Stick 4K 1st gen (AFTMM, Fire OS 6.7.1.1).
 
 ## How it works
 
@@ -22,6 +22,12 @@ instant accessibility overlay, then the `Accueil` activity. Amazon's own rows ar
 accessibility to build "Continue watching"; opening a title or the search goes through Amazon's home
 screen (accessibility click), and pressing Back brings FireFree back automatically.
 The "Accueil Amazon" tile leaves Amazon's home screen alone for 5 minutes (Alexa, Appstore…).
+
+**Fire OS 6** refuses third-party accessibility services, so there FireFree falls back to a `Veilleur` service:
+it watches the `amazon.intent.action.HOME_PRESSED` broadcast and the system log (`READ_LOGS`, granted by the
+installer) and covers with a `SYSTEM_ALERT_WINDOW` overlay. On Fire OS 6 there is no "Continue watching",
+no search button (Amazon denies its search to other apps; the Alexa mic searches everything) and the
+wave edges are sharp (no hardware blur before Android 9).
 
 The cover-the-launcher approach was inspired by [FireFrame](https://github.com/dyascj/FireFrame); FireFree is an independent implementation.
 
