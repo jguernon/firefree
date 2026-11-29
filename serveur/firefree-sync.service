@@ -1,0 +1,11 @@
+[Unit]
+Description=FireFree : synchro « À reprendre » entre les Fire TV (port 8791)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/lib/firefree/sync_reprendre.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

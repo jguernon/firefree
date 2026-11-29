@@ -58,6 +58,7 @@ public class Accueil extends Activity {
         super.onResume();
         courant = this;
         ecran.reprendre();
+        Synchro.recuperer(this, () -> { Accueil a = courant; if (a != null && a.ecran != null) a.ecran.recentsChanges(); });
         Garde g = Garde.instance;
         if (g != null) g.cacherVoileApres(450);
         Veilleur v = Veilleur.instance;

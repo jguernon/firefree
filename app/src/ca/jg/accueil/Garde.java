@@ -200,13 +200,16 @@ public class Garde extends AccessibilityService {
                 String d = desc(c);
                 if (!d.isEmpty() && !titres.contains(d)) titres.add(d);
             }
-            if (titres.isEmpty()) return;
+            if (titres.isEmpty()) return;   // accueil d'Amazon plus ancien : tuiles sans titre (la synchro s'en charge)
             String v = TextUtils.join("\n", titres);
             String avant = getSharedPreferences("recents", MODE_PRIVATE).getString("titres", "");
+            if (v.equals(avant) && System.currentTimeMillis() - Synchro.prefs(this).getLong("quand", 0) > 10 * 60_000)
+                Synchro.envoyer(this, titres);   // même liste : on rappelle au serveur qu'elle est à jour
             if (avant.startsWith(v)) return;   // lecture partielle (rangée pas encore toute chargée)
             if (!v.equals(getSharedPreferences("recents", MODE_PRIVATE).getString("titres", ""))) {
                 getSharedPreferences("recents", MODE_PRIVATE).edit().putString("titres", v).apply();
                 Log.i(T, "à reprendre (" + nom + ") : " + titres);
+                Synchro.envoyer(this, titres);
                 if (voile != null) voile.recentsChanges();
                 Accueil a = Accueil.courant;
                 if (a != null && a.ecran != null) a.ecran.recentsChanges();
@@ -256,6 +259,7 @@ public class Garde extends AccessibilityService {
         Runnable essai = new Runnable() {
             @Override public void run() {
                 AccessibilityNodeInfo n = chercher(racineAmazon(), titre, false, 0);
+                if (n == null) n = tuileAuRang(titre);   // tuiles sans titre : même rang que sur la télé qui lit
                 if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                     Log.i(T, "reprendre " + titre);
                     pauseCourte(30 * 60_000);
@@ -267,6 +271,25 @@ public class Garde extends AccessibilityService {
             }
         };
         h.postDelayed(essai, 500);
+    }
+
+    /** Accueil d'Amazon dont les tuiles n'ont pas de titre : la tuile au même rang dans « Next up ». */
+    private AccessibilityNodeInfo tuileAuRang(String titre) {
+        int rang = recents(this).indexOf(titre);
+        AccessibilityNodeInfo r = racineAmazon();
+        if (rang < 0 || r == null) return null;
+        List<AccessibilityNodeInfo> l = new ArrayList<>();
+        rangees(r, l, 0);
+        for (AccessibilityNodeInfo rangee : l) {
+            String nom = desc(rangee);
+            if (!RANGEE_RECENTS.matcher(nom).matches() || nom.toLowerCase().contains("sponsor")) continue;
+            if (rang >= rangee.getChildCount()) return null;
+            AccessibilityNodeInfo c = rangee.getChild(rang);
+            if (c == null || !desc(c).isEmpty()) return null;   // tuiles titrées : on ne devine pas
+            Log.i(T, "tuile au rang " + rang + " pour " + titre);
+            return c;
+        }
+        return null;
     }
 
     private static AccessibilityNodeInfo parId(AccessibilityNodeInfo n, String morceau, int prof) {

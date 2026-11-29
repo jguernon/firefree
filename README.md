@@ -21,6 +21,11 @@ FireFree uses an accessibility service (`Garde`) that covers Amazon's home scree
 instant accessibility overlay, then the `Accueil` activity. Amazon's own rows are read through
 accessibility to build "Continue watching"; opening a title or the search goes through Amazon's home
 screen (accessibility click), and pressing Back brings FireFree back automatically.
+**Sharing "Continue watching" between TVs** (same Amazon account): older Amazon launchers and Fire OS 6 don't
+expose tile titles, so a TV that can read the row posts it to a tiny server on the home network
+(`serveur/sync_reprendre.py`, Python standard library; `serveur/installer.sh` sets it up as a systemd user
+service) and the other TVs fetch the newest list (`Synchro.SERVEUR`). Where tiles have no title, a title is
+opened by its position in Amazon's row.
 The "Accueil Amazon" tile leaves Amazon's home screen alone for 5 minutes (Alexa, Appstore…).
 
 **Fire OS 6** refuses third-party accessibility services, so there FireFree falls back to a `Veilleur` service:
