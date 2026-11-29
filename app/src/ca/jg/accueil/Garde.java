@@ -79,7 +79,8 @@ public class Garde extends AccessibilityService {
                 else if (!cls.startsWith("android.")) cacherVoile();      // recherche d'Amazon, etc.
             } else if (!pkg.equals(getPackageName()) && !pkg.equals("com.android.systemui") && !pkg.equals("android")) {
                 cacherVoile();   // une autre app s'est ouverte
-                pauseJusqua = 0;
+                // (le relais des réglages, com.amazon.tv.settings.v2, renvoie aussitôt vers Amazon : on garde la pause)
+                if (pkg.equals("com.amazon.tv.settings.v2")) pauseCourte(4000); else pauseJusqua = 0;
                 retourAuto = false;
             }
         }

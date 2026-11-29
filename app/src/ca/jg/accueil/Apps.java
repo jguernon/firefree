@@ -100,6 +100,8 @@ final class Apps {
     }
 
     static void reglages(Context c) {
+        // Fire OS passe par l'accueil d'Amazon avant d'afficher les réglages : on le laisse passer
+        Garde.pauseCourte(5000);
         try {
             c.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception e) { Log.w(Garde.T, "reglages", e); }
