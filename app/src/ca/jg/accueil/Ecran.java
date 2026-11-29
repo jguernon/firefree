@@ -304,18 +304,42 @@ final class Ecran extends FrameLayout {
         for (String titre : titres) {
             FrameLayout t = tuile(c, "#r:" + titre, titre, dp(176), dp(99));
             t.setBackground(fondTuile(0xCC1C2230));
+            t.setClipToOutline(false);              // l'icône d'app déborde en haut à droite
+            FrameLayout carte = new FrameLayout(c);
+            carte.setClipToOutline(true);
+            carte.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(12)); }
+            });
+            t.addView(carte, 0, new LayoutParams(-1, -1));
             ImageView im = new ImageView(c);
             im.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            t.addView(im, new LayoutParams(-1, -1));
+            carte.addView(im, new LayoutParams(-1, -1));
             View ombre = new View(c);
             ombre.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE0000000, 0x00000000}));
-            t.addView(ombre, new LayoutParams(-1, dp(50), Gravity.BOTTOM));
+            carte.addView(ombre, new LayoutParams(-1, dp(50), Gravity.BOTTOM));
             TextView n = texte(c, titre, 12, Color.WHITE);
             n.setSingleLine(true);
             n.setEllipsize(TextUtils.TruncateAt.END);
             n.setTypeface(Typeface.DEFAULT_BOLD);
             n.setPadding(dp(8), 0, dp(8), dp(6));
-            t.addView(n, new LayoutParams(-1, -2, Gravity.BOTTOM));
+            carte.addView(n, new LayoutParams(-1, -2, Gravity.BOTTOM));
+            // petite icône de l'app, en haut à droite (comme les apps mobiles)
+            ImageView badge = new ImageView(c);
+            GradientDrawable bb = new GradientDrawable();
+            bb.setColor(Color.BLACK);                       // bordure noire
+            bb.setCornerRadius(dp(6));
+            badge.setBackground(bb);
+            int ep = Math.max(2, dp(2) * 3 / 4);
+            badge.setPadding(ep, ep, ep, ep);
+            badge.setClipToOutline(true);
+            badge.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(6)); }
+            });
+            badge.setElevation(dp(6));                      // ombre sur la pochette
+            badge.setVisibility(GONE);
+            LayoutParams lb = new LayoutParams(dp(26), dp(26), Gravity.TOP | Gravity.END);
+            lb.setMargins(0, -dp(7), -dp(7), 0);
+            t.addView(badge, lb);
             t.setOnClickListener(v -> {
                 if (Apps.ouvrirVu(getContext(), titre)) return;
                 Garde g = Garde.instance;
@@ -330,6 +354,12 @@ final class Ecran extends FrameLayout {
                 try {
                     Bitmap b = Affiches.image(app, titre);
                     if (b != null) post(() -> im.setImageBitmap(b));
+                    String pkg = Synchro.appDe(app, titre);
+                    if (pkg.isEmpty()) pkg = Affiches.app(app, titre);
+                    if (!pkg.isEmpty()) {
+                        android.graphics.drawable.Drawable ic = Icones.mobile(app, pkg, dp(48));
+                        if (ic != null) post(() -> { badge.setImageDrawable(ic); badge.setVisibility(VISIBLE); });
+                    }
                 } catch (Throwable e) { android.util.Log.w(Garde.T, "affiche " + titre, e); }
             });
         }

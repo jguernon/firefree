@@ -33,7 +33,7 @@ final class Affiches {
     }
 
     /** Hors du fil principal. */
-    static Bitmap image(Context c, String titre) {
+    static synchronized Bitmap image(Context c, String titre) {
         File dos = new File(c.getCacheDir(), "affiches");
         dos.mkdirs();
         File f = new File(dos, Integer.toHexString(titre.hashCode()) + ".jpg");
@@ -46,6 +46,47 @@ final class Affiches {
             }
         }
         return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+    }
+
+    private static JSONObject dernierChoix;
+
+    /** Services (identifiants TMDB) -> apps de la télé. */
+    private static final Object[][] SERVICES = {
+            {8, "com.netflix.ninja"}, {1796, "com.netflix.ninja"}, {119, "com.amazon.firebat"}, {9, "com.amazon.firebat"},
+            {2100, "com.amazon.firebat"}, {337, "com.disney.disneyplus"}, {73, "com.tubitv.ott"}};
+
+    /** Hors du fil principal. L'app où ce titre est offert au Canada (selon TMDB), ou "" si on ne sait pas. */
+    static synchronized String app(Context c, String titre) {
+        File dos = new File(c.getCacheDir(), "affiches");
+        dos.mkdirs();
+        File f = new File(dos, Integer.toHexString(titre.hashCode()) + ".app");
+        try { if (f.exists()) return new String(Photos.lireFichier(f), StandardCharsets.UTF_8); } catch (Exception ignored) { }
+        String pkg = "";
+        try {
+            dernierChoix = null;
+            if (chercher(c, titre) != null && dernierChoix != null) {
+                String type = dernierChoix.optString("media_type", "movie");
+                byte[] b = Photos.lire("https://api.themoviedb.org/3/" + type + "/" + dernierChoix.getLong("id")
+                        + "/watch/providers?api_key=" + cle(c));
+                JSONObject ca = b == null ? null : new JSONObject(new String(b, StandardCharsets.UTF_8))
+                        .optJSONObject("results");
+                ca = ca == null ? null : ca.optJSONObject("CA");
+                android.content.pm.PackageManager pm = c.getPackageManager();
+                if (ca != null) for (String sorte : new String[]{"flatrate", "free", "ads"}) {
+                    JSONArray l = ca.optJSONArray(sorte);
+                    if (l == null || !pkg.isEmpty()) continue;
+                    for (int i = 0; i < l.length() && pkg.isEmpty(); i++) {
+                        int id = l.getJSONObject(i).optInt("provider_id");
+                        for (Object[] sv : SERVICES) {
+                            if ((int) sv[0] != id) continue;
+                            try { pm.getPackageInfo((String) sv[1], 0); pkg = (String) sv[1]; break; } catch (Exception ignored) { }
+                        }
+                    }
+                }
+            }
+            Photos.ecrire(f, pkg.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) { Log.i(Garde.T, "service " + titre + " : " + e); }
+        return pkg;
     }
 
     private static String chercher(Context c, String titre) {
@@ -69,7 +110,9 @@ final class Affiches {
                 choix = o;
                 break;
             }
-            return choix == null ? null : "https://image.tmdb.org/t/p/w780" + choix.getString("backdrop_path");
+            if (choix == null) return null;
+            dernierChoix = choix;
+            return "https://image.tmdb.org/t/p/w780" + choix.getString("backdrop_path");
         } catch (Exception e) {
             Log.i(Garde.T, "tmdb " + titre + " : " + e);
             return null;

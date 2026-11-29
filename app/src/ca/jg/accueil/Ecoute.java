@@ -33,20 +33,34 @@ public final class Ecoute extends NotificationListenerService {
             journal(m);
             m.registerCallback(new MediaController.Callback() {
                 @Override public void onMetadataChanged(MediaMetadata md) { journal(m); }
-                @Override public void onPlaybackStateChanged(android.media.session.PlaybackState p) { noter(m); }
+                @Override public void onPlaybackStateChanged(android.media.session.PlaybackState p) { debut(m, p); noter(m); }
             });
             noter(m);
         }
     }
 
     private static final java.util.Map<String, Long> notes = new java.util.HashMap<>();
+    /** Netflix n'annonce pas ce qui joue : le titre sélectionné juste avant le début de la lecture. */
+    private static String nfEnLecture;
+    private static boolean nfJoue;
+
+    private static void debut(MediaController m, android.media.session.PlaybackState p) {
+        if (!"com.netflix.ninja".equals(m.getPackageName()) || p == null) return;
+        boolean joue = p.getState() == android.media.session.PlaybackState.STATE_PLAYING;
+        if (joue && !nfJoue) {
+            String t = Garde.netflixTitre;
+            nfEnLecture = t != null && System.currentTimeMillis() - Garde.netflixQuand < 15 * 60_000 ? t : null;
+            Log.i(Garde.T, "netflix joue : " + nfEnLecture);
+        }
+        nfJoue = joue;
+    }
 
     /** En lecture depuis au moins une minute : on le note (au plus une fois par 10 min par titre). */
     private void noter(MediaController m) {
         android.media.session.PlaybackState p = m.getPlaybackState();
         if (p == null || p.getState() != android.media.session.PlaybackState.STATE_PLAYING || p.getPosition() < 60_000) return;
         MediaMetadata md = m.getMetadata();
-        if (md == null) return;
+        if (md == null) md = new MediaMetadata.Builder().build();
         String id = md.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
         String gti = id != null && id.matches("amzn1\\.dv\\.gti\\.[0-9a-f-]{36}") ? id : null;
         String titre = null;
@@ -55,7 +69,8 @@ public final class Ecoute extends NotificationListenerService {
                 String t = md.getString(k);
                 if (t != null && !t.trim().isEmpty()) { titre = t.trim(); break; }
             }
-            if (titre == null) return;   // Netflix : aucun titre annoncé
+            if (titre == null && "com.netflix.ninja".equals(m.getPackageName())) titre = nfEnLecture;
+            if (titre == null) return;
         }
         String cle = gti != null ? gti : titre;
         Long avant = notes.get(cle);

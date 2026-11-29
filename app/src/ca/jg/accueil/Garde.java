@@ -218,6 +218,32 @@ public class Garde extends AccessibilityService {
         }
     }
 
+    // ------------------------------------------------------------ Netflix (par le moteur de voix muet)
+
+    static final Pattern NF_ITEM = Pattern.compile("^(Item|Élément|Elément) \\d+ (of|sur|de) \\d+\\.?$");
+    static final Pattern NF_BOUTON = Pattern.compile("^(Button|Bouton)\\.?$");
+    private String nfAvant = "", nfAvant2 = "";
+    /** Dernier titre Netflix sélectionné, et quand. */
+    static volatile String netflixTitre;
+    static volatile long netflixQuand;
+
+    /** Ce que Netflix voulait dire à voix haute : le titre est l'annonce qui précède « Item n of m ». */
+    void voix(String texte) {
+        h.post(() -> {
+            String x = texte.trim();
+            if (NF_ITEM.matcher(x).matches()) {
+                String nom = NF_BOUTON.matcher(nfAvant).matches() ? nfAvant2 : nfAvant;
+                if (nom.length() > 1 && nom.length() < 120 && !NF_BOUTON.matcher(nom).matches()) {
+                    netflixTitre = nom;
+                    netflixQuand = System.currentTimeMillis();
+                    Log.i(T, "netflix : " + nom);
+                }
+            }
+            nfAvant2 = nfAvant;
+            nfAvant = x;
+        });
+    }
+
     /** La rangée d'Amazon telle que lue (ici ou par la synchro). */
     static List<String> recentsAmazon(Context c) {
         String v = c.getSharedPreferences("recents", MODE_PRIVATE).getString("titres", "");

@@ -8,6 +8,7 @@ A="adb -s $1:5555"
 adb connect "$1:5555" >/dev/null || true
 if [ "$2" = --retirer ]; then
   $A shell settings delete secure enabled_accessibility_services
+  [ "$($A shell settings get secure tts_default_synth | tr -d '\r')" = ca.jg.accueil ] && $A shell settings delete secure tts_default_synth
   $A uninstall ca.jg.accueil
   echo "Retiré : l'accueil d'Amazon revient."; exit 0
 fi
@@ -15,6 +16,11 @@ fi
 $A install -r .cache/accueil.apk
 $A shell settings put secure enabled_accessibility_services ca.jg.accueil/.Garde
 $A shell settings put secure accessibility_enabled 1
+# Netflix n'annonce son titre qu'à un « lecteur d'écran » : sa voix va au moteur muet de FireFree.
+# (La voix doit être réglée explicitement ; Netflix redémarre pour s'y brancher, sauf s'il joue.)
+$A shell settings put secure tts_default_synth ca.jg.accueil
+$A shell settings put secure tts_default_locale ca.jg.accueil:en-US
+$A shell dumpsys media_session | grep -A6 'package=com.netflix.ninja' | grep -q 'state=3' || $A shell am force-stop com.netflix.ninja
 # ce qui joue (titres Prime Video, etc.) pour « À reprendre »
 # (retiré puis remis : après une mise à jour de l'app, le système ne la reconnecte pas toujours)
 $A shell cmd notification disallow_listener ca.jg.accueil/ca.jg.accueil.Ecoute >/dev/null 2>&1

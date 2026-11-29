@@ -106,6 +106,12 @@ final class Synchro {
         return l;
     }
 
+    /** L'app où ce titre a été regardé sur une des télés, ou "". */
+    static String appDe(Context c, String titre) {
+        for (String[] v : vus(c)) if (Garde.pareil(v[0], titre) && !v[2].isEmpty()) return v[2];
+        return "";
+    }
+
     private static String http(String chemin, String corps) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(SERVEUR + chemin).openConnection();
         h.setConnectTimeout(3000);
