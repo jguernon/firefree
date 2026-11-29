@@ -327,15 +327,19 @@ final class Ecran extends FrameLayout {
             ImageView badge = new ImageView(c);
             GradientDrawable bb = new GradientDrawable();
             bb.setColor(Color.BLACK);                       // bordure noire
-            bb.setCornerRadius(dp(6));
+            bb.setCornerRadius(dp(26) * 0.24f);
             badge.setBackground(bb);
             int ep = Math.max(2, dp(2) * 3 / 4);
             badge.setPadding(ep, ep, ep, ep);
             badge.setClipToOutline(true);
             badge.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(6)); }
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getWidth() * 0.24f); }
             });
-            badge.setElevation(dp(6));                      // ombre sur la pochette
+            badge.setElevation(dp(3));                      // ombre douce sur la pochette
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                badge.setOutlineAmbientShadowColor(0x66000000);
+                badge.setOutlineSpotShadowColor(0x66000000);
+            }
             badge.setVisibility(GONE);
             LayoutParams lb = new LayoutParams(dp(26), dp(26), Gravity.TOP | Gravity.END);
             lb.setMargins(0, -dp(7), -dp(7), 0);

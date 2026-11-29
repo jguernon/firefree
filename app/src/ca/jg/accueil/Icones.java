@@ -15,7 +15,25 @@ import android.graphics.drawable.Drawable;
 
 /** Petites icônes carrées « comme sur le téléphone » (les icônes Fire TV sont des bannières larges). */
 final class Icones {
+    /** Hors du fil principal. La vraie icône Google Play (servie par le ThinkCentre), sinon une icône dessinée. */
     static Drawable mobile(Context c, String pkg, int px) {
+        try {
+            java.io.File dos = new java.io.File(c.getCacheDir(), "icones");
+            dos.mkdirs();
+            java.io.File f = new java.io.File(dos, pkg + ".png");
+            if (!f.exists() || f.length() == 0) {
+                byte[] b = Photos.lire(Synchro.SERVEUR + "/icone/" + pkg + ".png");
+                if (b != null && b.length > 100) Photos.ecrire(f, b);
+            }
+            if (f.exists()) {
+                Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getPath());
+                if (b != null) return new BitmapDrawable(c.getResources(), arrondi(b));
+            }
+        } catch (Exception e) { android.util.Log.i(Garde.T, "icône " + pkg + " : " + e); }
+        return dessinee(c, pkg, px);
+    }
+
+    static Drawable dessinee(Context c, String pkg, int px) {
         Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
         Canvas k = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -65,7 +83,18 @@ final class Icones {
                     d.draw(k);
                 } catch (Exception ex) { return null; }
         }
-        return new BitmapDrawable(c.getResources(), b);
+        return new BitmapDrawable(c.getResources(), arrondi(b));
+    }
+
+    /** Coins arrondis comme une icône Android (rayon ~22 %). */
+    static Bitmap arrondi(Bitmap src) {
+        int w = src.getWidth(), h = src.getHeight();
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas k = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        p.setShader(new android.graphics.BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        k.drawRoundRect(new RectF(0, 0, w, h), w * 0.22f, h * 0.22f, p);
+        return b;
     }
 
     private static void texte(Canvas k, Paint p, String t, float x, float y, float taille, int coul, Typeface f) {

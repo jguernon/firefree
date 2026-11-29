@@ -37,6 +37,42 @@ def ecrire(d):
 
 NOMS = {}   # gti -> titre (cache)
 
+# app Fire TV -> la même app sur Google Play (pour sa vraie icône Android)
+MOBILE = {
+    "com.netflix.ninja": "com.netflix.mediaclient",
+    "com.amazon.firebat": "com.amazon.avod.thirdpartyclient",
+    "com.disney.disneyplus": "com.disney.disneyplus",
+    "com.amazon.firetv.youtube": "com.google.android.youtube",
+    "com.tubitv.ott": "com.tubitv",
+    "org.jellyfin.androidtv": "org.jellyfin.mobile",
+    "com.redbull.rbtv": "com.nousguide.android.rbtv",
+}
+ICONES = FICHIER.parent / "icones"
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36"
+
+
+def icone(pkg):
+    """La vraie icône Google Play de l'app (PNG carré 192 px), gardée sur le disque. None si introuvable."""
+    if not re.fullmatch(r"[A-Za-z0-9_.]{3,120}", pkg):
+        return None
+    f = ICONES / (pkg + ".png")
+    if f.exists():
+        return f.read_bytes() or None
+    data = b""
+    try:
+        page = urllib.request.urlopen(urllib.request.Request(
+            "https://play.google.com/store/apps/details?hl=en&id=" + MOBILE.get(pkg, pkg),
+            headers={"User-Agent": UA}), timeout=20).read(3_000_000).decode("utf-8", "replace")
+        m = re.search(r'<meta property="og:image" content="(https://play-lh\.googleusercontent\.com/[^"=]+)', page)
+        if m:
+            data = urllib.request.urlopen(urllib.request.Request(m.group(1) + "=s192",
+                                                                 headers={"User-Agent": UA}), timeout=20).read(2_000_000)
+    except Exception:
+        return None   # réseau : on réessaiera
+    ICONES.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(data)   # vide = pas sur Google Play (on ne redemande pas)
+    return data or None
+
 
 def titre_prime(gti):
     """Le titre d'un identifiant Prime Video (amzn1.dv.gti...), lu sur sa page publique."""
@@ -72,6 +108,17 @@ class Gestion(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        m = re.fullmatch(r"/icone/([A-Za-z0-9_.]+)\.png", self.path)
+        if m:
+            data = icone(m.group(1))
+            if not data:
+                return self.repondre(404, {})
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.path != "/reprendre":
             return self.repondre(404, {})
         with verrou:
