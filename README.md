@@ -1,0 +1,66 @@
+# FireFree — a clean home screen for Fire TV
+
+FireFree replaces the Amazon Fire TV home screen with a calm, ad-free one:
+
+- **4K landscapes** in the background (Bing's free daily UHD images from 13 markets, cross-fading every 40 s; the collection grows every day and ~100 images are kept on the device for offline use)
+- **Clock and date** (French), and a caption for each landscape
+- **Search** — opens Fire TV's universal search (all services)
+- **Continue watching** — the titles from Amazon's "Next up" row, with artwork from TMDB
+- **Your apps in color** (their own TV banners), in a fixed order, on an animated wave
+- When the apps row is selected, "Continue watching" shrinks and the apps move up
+- After 45 s without a key press, everything fades except the landscape and the clock
+- The screen stays on while on the home screen (no sleep)
+
+No root, no Gradle. Tested on a Fire TV Stick 4K Max (AFTKRT, Fire OS 8.1.8.6).
+
+## How it works
+
+Fire OS ignores third-party home screens and won't let you disable Amazon's launcher without root.
+FireFree uses an accessibility service (`Garde`) that covers Amazon's home screen the moment it appears
+(the `com.amazon.tv.launcher.HOME_PRESSED` broadcast, plus the HomeActivity window event): first an
+instant accessibility overlay, then the `Accueil` activity. Amazon's own rows are read through
+accessibility to build "Continue watching"; opening a title or the search goes through Amazon's home
+screen (accessibility click), and pressing Back brings FireFree back automatically.
+The "Accueil Amazon" tile leaves Amazon's home screen alone for 5 minutes (Alexa, Appstore…).
+
+The cover-the-launcher approach was inspired by [FireFrame](https://github.com/dyascj/FireFrame); FireFree is an independent implementation.
+
+## Build and install
+
+Requirements: Android SDK (build-tools 35, platform android-35), JDK 17, `adb`.
+
+```sh
+mkdir -p .cache
+# optional: a TMDB API key for "Continue watching" artwork
+echo "YOUR_TMDB_KEY" > .cache/tmdb.key
+# a signing keystore
+keytool -genkeypair -keystore .cache/debug.keystore -storepass android -alias androiddebugkey \
+  -keypass android -keyalg RSA -dname "CN=FireFree"
+
+app/build.sh                              # -> .cache/accueil.apk
+./installer.sh 192.168.1.50               # IP of the Fire TV (ADB debugging on)
+./installer.sh 192.168.1.50 --retirer     # uninstall, back to Amazon's home screen
+```
+
+On the Fire TV: Settings > My Fire TV > Developer options > ADB debugging (if the menu is missing,
+click 7 times on the device name in My Fire TV > About), then accept the "Allow USB debugging" prompt.
+
+The installer also disables sleep (`sleep_timeout 0`); Amazon's screensaver still runs inside other apps.
+
+## Customizing
+
+- App order: `Apps.FAVORIS`; hidden apps: `Apps.CACHEES` (`app/src/ca/jg/accueil/Apps.java`)
+- Slideshow timing: `Diaporama.DUREE`; idle fade: `Ecran.REPOS`
+- Image markets: `Photos.PAYS`
+
+## Limits
+
+- The Fire TV renders apps at 1080p; Fire OS ignored the app's request for a 4K display mode, so the 4K images are shown at 1080p.
+- "Continue watching" only shows what Amazon puts in its row (Netflix doesn't share its progress).
+- The source code (identifiers and comments) is in French.
+
+Images © their respective owners, via Bing. App logos are trademarks of their owners.
+
+---
+
+FireFree by Jonathan Guernon

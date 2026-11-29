@@ -1,0 +1,312 @@
+package ca.jg.accueil;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.PixelFormat;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * Fire OS ne laisse pas choisir un autre écran d'accueil. Ce service couvre l'accueil d'Amazon
+ * dès qu'il s'ouvre : d'abord un voile (fenêtre d'accessibilité, immédiate), puis notre activité
+ * (Fire OS retient les lancements jusqu'à 5 s après la touche Accueil). Il lit aussi, au passage,
+ * la rangée « à reprendre » de l'accueil d'Amazon.
+ */
+public class Garde extends AccessibilityService {
+    static final String T = "ACCUEIL";
+    static final Pattern RANGEE_RECENTS = Pattern.compile(
+            "(?i).*(next up|continue watching|keep watching|recent|récent|reprendre|à suivre|continuer).*");
+
+    static volatile Garde instance;
+    private static volatile long pauseJusqua;
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private WindowManager wm;
+    private Ecran voile;
+    private boolean voileVisible;
+    private long accueilA;          // moment de la dernière couverture (touche Accueil)
+    private long recentsLus, verifRetour;
+    /** Après la recherche ou un titre : dès que l'accueil d'Amazon revient (touche Retour), on le recouvre. */
+    private boolean retourAuto;
+
+    static void pauseCourte(long ms) { pauseJusqua = System.currentTimeMillis() + ms; }
+
+    private final BroadcastReceiver accueilPresse = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { pauseJusqua = 0; retourAuto = false; couvrir("touche"); }
+    };
+
+    @Override protected void onServiceConnected() {
+        instance = this;
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        try { registerReceiver(accueilPresse, new IntentFilter("com.amazon.tv.launcher.HOME_PRESSED")); }
+        catch (Exception e) { Log.w(T, "récepteur", e); }
+        h.postDelayed(() -> { if (amazonAccueilVisible()) couvrir("démarrage"); }, 1500);
+    }
+
+    @Override public void onDestroy() {
+        instance = null;
+        try { unregisterReceiver(accueilPresse); } catch (Exception ignored) { }
+        cacherVoile();
+        super.onDestroy();
+    }
+
+    @Override public void onInterrupt() { }
+
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        CharSequence p = e.getPackageName();
+        if (p == null) return;
+        String pkg = p.toString();
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            String cls = String.valueOf(e.getClassName());
+            if (pkg.equals(Apps.AMAZON)) {
+                if (cls.contains("HomeActivity")) couvrir("fenêtre");
+                else if (!cls.startsWith("android.")) cacherVoile();      // recherche d'Amazon, etc.
+            } else if (!pkg.equals(getPackageName()) && !pkg.equals("com.android.systemui") && !pkg.equals("android")) {
+                cacherVoile();   // une autre app s'est ouverte
+                pauseJusqua = 0;
+                retourAuto = false;
+            }
+        }
+        if (pkg.equals(Apps.AMAZON) && !voileVisible) {
+            long t = System.currentTimeMillis();
+            if (t - recentsLus > 700) { recentsLus = t; lireRecents(); }
+            if (retourAuto && t - verifRetour > 300) {
+                verifRetour = t;
+                h.postDelayed(() -> {
+                    if (retourAuto && pageAccueilAmazon()) { retourAuto = false; pauseJusqua = 0; couvrir("retour"); }
+                }, 250);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ couverture
+
+    void couvrir(String pourquoi) {
+        long t = System.currentTimeMillis();
+        if (t < pauseJusqua) return;
+        accueilA = t;
+        Log.i(T, "couvrir (" + pourquoi + ")");
+        if (!voileVisible) lireRecents();   // avant le voile : ensuite la fenêtre d'Amazon n'est plus lisible
+        montrerVoile();
+        try {
+            startActivity(new Intent(this, Accueil.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+        } catch (Exception e) { Log.w(T, "accueil", e); }
+    }
+
+    private void montrerVoile() {
+        if (voileVisible) return;
+        try {
+            if (voile == null) voile = new Ecran(this);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_FULLSCREEN
+                            | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    PixelFormat.OPAQUE);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.windowAnimations = 0;
+            wm.addView(voile, lp);
+            voileVisible = true;
+            voile.reprendre();
+            // filet de sécurité : jamais plus de 12 s de voile
+            h.removeCallbacks(cacher);
+            h.postDelayed(cacher, 12_000);
+        } catch (Exception e) { Log.w(T, "voile", e); }
+    }
+
+    private final Runnable cacher = this::cacherVoile;
+
+    void cacherVoile() {
+        h.removeCallbacks(cacher);
+        if (!voileVisible || voile == null) return;
+        voileVisible = false;
+        voile.pause();
+        try { wm.removeView(voile); } catch (Exception e) { Log.w(T, "voile", e); }
+    }
+
+    void cacherVoileApres(long ms) {
+        h.removeCallbacks(cacher);
+        h.postDelayed(cacher, ms);
+    }
+
+    void cacherVoileBientot() { if (voileVisible) cacherVoileApres(6000); }
+
+    // ------------------------------------------------------------ l'accueil d'Amazon, derrière
+
+    private AccessibilityNodeInfo racineAmazon() {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null && Apps.AMAZON.contentEquals(String.valueOf(r.getPackageName()))) return r;
+            }
+        } catch (Exception e) { Log.w(T, "fenêtres", e); }
+        return null;
+    }
+
+    private boolean amazonAccueilVisible() {
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        return r != null && Apps.AMAZON.contentEquals(String.valueOf(r.getPackageName()));
+    }
+
+    private static void rangees(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int prof) {
+        if (n == null || prof > 40) return;
+        String id = n.getViewIdResourceName();
+        if (id != null && id.endsWith("row_content")) { out.add(n); return; }
+        for (int i = 0; i < n.getChildCount(); i++) rangees(n.getChild(i), out, prof + 1);
+    }
+
+    private static String desc(AccessibilityNodeInfo n) {
+        CharSequence d = n.getContentDescription();
+        return d == null ? "" : d.toString().trim();
+    }
+
+    private void lireRecents() {
+        AccessibilityNodeInfo r = racineAmazon();
+        if (r == null) return;
+        List<AccessibilityNodeInfo> l = new ArrayList<>();
+        rangees(r, l, 0);
+        for (AccessibilityNodeInfo rangee : l) {
+            String nom = desc(rangee);
+            if (!RANGEE_RECENTS.matcher(nom).matches() || nom.toLowerCase().contains("sponsor")) continue;
+            List<String> titres = new ArrayList<>();
+            for (int i = 0; i < rangee.getChildCount(); i++) {
+                AccessibilityNodeInfo c = rangee.getChild(i);
+                if (c == null) continue;
+                String d = desc(c);
+                if (!d.isEmpty() && !titres.contains(d)) titres.add(d);
+            }
+            if (titres.isEmpty()) return;
+            String v = TextUtils.join("\n", titres);
+            String avant = getSharedPreferences("recents", MODE_PRIVATE).getString("titres", "");
+            if (avant.startsWith(v)) return;   // lecture partielle (rangée pas encore toute chargée)
+            if (!v.equals(getSharedPreferences("recents", MODE_PRIVATE).getString("titres", ""))) {
+                getSharedPreferences("recents", MODE_PRIVATE).edit().putString("titres", v).apply();
+                Log.i(T, "à reprendre : " + titres);
+                if (voile != null) voile.recentsChanges();
+                Accueil a = Accueil.courant;
+                if (a != null && a.ecran != null) a.ecran.recentsChanges();
+            }
+            return;
+        }
+    }
+
+    static List<String> recents(Context c) {
+        String v = c.getSharedPreferences("recents", MODE_PRIVATE).getString("titres", "");
+        return v.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(v.split("\n")));
+    }
+
+    private AccessibilityNodeInfo chercher(AccessibilityNodeInfo n, String voulu, boolean prefixe, int prof) {
+        if (n == null || prof > 40) return null;
+        String d = desc(n).toLowerCase();
+        String v = voulu.toLowerCase();
+        if (!d.isEmpty() && n.isClickable() && (d.equals(v) || (prefixe && (d.startsWith(v) || v.startsWith(d)))))
+            return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = chercher(n.getChild(i), voulu, prefixe, prof + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    /** Juste après la touche Accueil, Fire OS retient les lancements 5 s : on passe par la tuile d'Amazon. */
+    boolean ouvrirPendantRetenue(Apps.App a) {
+        if (!voileVisible || System.currentTimeMillis() - accueilA > 5000) return false;
+        AccessibilityNodeInfo n = chercher(racineAmazon(), a.nom, true, 0);
+        if (n == null) return false;
+        boolean ok = n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        Log.i(T, "tuile Amazon " + a.nom + " : " + ok);
+        if (ok) cacherVoileApres(2500);
+        return ok;
+    }
+
+    /** Ouvre un titre « à reprendre » : on montre l'accueil d'Amazon et on appuie sur sa tuile. */
+    void ouvrirRecent(String titre) {
+        pauseCourte(12_000);
+        cacherVoile();
+        try {
+            startActivity(new Intent().setClassName(Apps.AMAZON, "com.amazon.tv.launcher.ui.HomeActivity_vNext")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) { Log.w(T, "amazon", e); }
+        long fin = System.currentTimeMillis() + 7000;
+        Runnable essai = new Runnable() {
+            @Override public void run() {
+                AccessibilityNodeInfo n = chercher(racineAmazon(), titre, false, 0);
+                if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    Log.i(T, "reprendre " + titre);
+                    pauseCourte(30 * 60_000);
+                    h.postDelayed(() -> retourAuto = true, 1500);
+                    return;
+                }
+                if (System.currentTimeMillis() < fin) h.postDelayed(this, 300);
+                else { pauseJusqua = 0; Log.w(T, "titre introuvable : " + titre); couvrir("introuvable"); }
+            }
+        };
+        h.postDelayed(essai, 500);
+    }
+
+    private static AccessibilityNodeInfo parId(AccessibilityNodeInfo n, String morceau, int prof) {
+        if (n == null || prof > 40) return null;
+        String id = n.getViewIdResourceName();
+        if (id != null && id.contains(morceau)) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = parId(n.getChild(i), morceau, prof + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    /** La recherche d'Amazon (tous les services) : on ouvre son accueil et on va sur l'onglet Recherche. */
+    void ouvrirRecherche() {
+        pauseCourte(15 * 60_000);    // levée dès qu'une app s'ouvre ou qu'on appuie sur Accueil
+        cacherVoile();
+        try {
+            startActivity(new Intent().setClassName(Apps.AMAZON, "com.amazon.tv.launcher.ui.HomeActivity_vNext")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) { Log.w(T, "amazon", e); }
+        long fin = System.currentTimeMillis() + 7000;
+        Runnable essai = new Runnable() {
+            @Override public void run() {
+                AccessibilityNodeInfo n = parId(racineAmazon(), "search_tab", 0);
+                if (n != null) {
+                    boolean f = n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                    boolean c = n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    Log.i(T, "recherche : focus " + f + ", clic " + c);
+                    if (f || c) { h.postDelayed(() -> retourAuto = true, 1500); return; }
+                }
+                if (System.currentTimeMillis() < fin) h.postDelayed(this, 300);
+                else { pauseJusqua = 0; couvrir("recherche introuvable"); }
+            }
+        };
+        h.postDelayed(essai, 500);
+    }
+
+    /** L'accueil d'Amazon lui-même (sa rangée d'apps est là), pas la recherche ni une fiche. */
+    private boolean pageAccueilAmazon() {
+        AccessibilityNodeInfo r = racineAmazon();
+        if (r == null) return false;
+        List<AccessibilityNodeInfo> l = new ArrayList<>();
+        rangees(r, l, 0);
+        for (AccessibilityNodeInfo x : l) {
+            String d = desc(x).toLowerCase();
+            if (d.contains("your apps") || d.contains("vos apps") || d.contains("vos applications")) return true;
+        }
+        return false;
+    }
+}
