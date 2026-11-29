@@ -33,6 +33,7 @@ final class Apps {
             "com.amazon.ssm", "com.amazon.hedwig", "com.amazon.whasettings", "com.amazon.tahoe",
             "com.amazon.rialto.cordova.webapp.webapp9057ddf55c5b41719d2d8bb6217682ab",
             "com.amazon.tv.releasenotes", "com.amazon.device.sale.service", "com.android.cts.priv.ctsshim"));
+    static final Set<String> AMAZON_GARDEES = new HashSet<>(Arrays.asList("com.amazon.firebat", "com.amazon.firetv.youtube"));
     static final Set<String> NOMS_CACHES = new HashSet<>(Arrays.asList("Amazon Settings", "Paramètres Amazon"));
 
     static final class App {
@@ -49,6 +50,8 @@ final class Apps {
             for (ResolveInfo r : pm.queryIntentActivities(i, 0)) {
                 ActivityInfo ai = r.activityInfo;
                 if (CACHEES.contains(ai.packageName) || apps.containsKey(ai.packageName)) continue;
+                // d'Amazon, on ne garde que Prime Video (et YouTube, publié sous un nom Amazon)
+                if (ai.packageName.startsWith("com.amazon.") && !AMAZON_GARDEES.contains(ai.packageName)) continue;
                 App a = new App();
                 a.pkg = ai.packageName;
                 a.nom = String.valueOf(r.loadLabel(pm));

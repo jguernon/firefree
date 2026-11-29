@@ -65,7 +65,7 @@ The installer also disables sleep (`sleep_timeout 0`); Amazon's screensaver stil
 
 ## Customizing
 
-- App order: `Apps.FAVORIS`; hidden apps: `Apps.CACHEES` (`app/src/ca/jg/accueil/Apps.java`)
+- App order: `Apps.FAVORIS`; hidden apps: `Apps.CACHEES`; Amazon apps are hidden except `Apps.AMAZON_GARDEES` (Prime Video, YouTube) (`app/src/ca/jg/accueil/Apps.java`)
 - Slideshow timing: `Diaporama.DUREE`; idle fade: `Ecran.REPOS`
 - Seasons and their searches: `Saisons.THEMES`; Bing fallback markets: `Photos.PAYS`
 
