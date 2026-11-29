@@ -6,7 +6,7 @@ FireFree replaces the Amazon Fire TV home screen with a calm, ad-free one:
 - **Clock and date** (French), and a caption for each landscape
 - **Search** — opens Fire TV's universal search (all services)
 - **Continue watching** — the titles from Amazon's "Next up" row, with artwork from TMDB
-- **Your apps in color** (their own TV banners), in a fixed order, on a soft animated wave that blurs the landscape behind it
+- **Your apps in color** (their own TV banners), in a fixed order, on an animated wave that blurs the landscape behind it
 - When the apps row is selected, "Continue watching" shrinks and the apps move up
 - After 45 s without a key press, everything fades except the landscape and the clock
 - The screen stays on while on the home screen (no sleep)
@@ -26,8 +26,7 @@ The "Accueil Amazon" tile leaves Amazon's home screen alone for 5 minutes (Alexa
 **Fire OS 6** refuses third-party accessibility services, so there FireFree falls back to a `Veilleur` service:
 it watches the `amazon.intent.action.HOME_PRESSED` broadcast and the system log (`READ_LOGS`, granted by the
 installer) and covers with a `SYSTEM_ALERT_WINDOW` overlay. On Fire OS 6 there is no "Continue watching",
-no search button (Amazon denies its search to other apps; the Alexa mic searches everything) and the
-wave edges are sharp (no hardware blur before Android 9).
+no search button (Amazon denies its search to other apps; the Alexa mic searches everything).
 
 The cover-the-launcher approach was inspired by [FireFrame](https://github.com/dyascj/FireFrame); FireFree is an independent implementation.
 

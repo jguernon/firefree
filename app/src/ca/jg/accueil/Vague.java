@@ -35,13 +35,10 @@ final class Vague extends View {
 
     Vague(Context c) {
         super(c);
-        float flou = 22 * c.getResources().getDisplayMetrics().density;
         for (int i = 0; i < 3; i++) {
             p[i] = new Paint(Paint.ANTI_ALIAS_FLAG);
             p[i].setStyle(Paint.Style.FILL);
-            p[i].setMaskFilter(new android.graphics.BlurMaskFilter(flou, android.graphics.BlurMaskFilter.Blur.NORMAL));
         }
-        masque.setMaskFilter(new android.graphics.BlurMaskFilter(flou * 1.4f, android.graphics.BlurMaskFilter.Blur.NORMAL));
         pFlou.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN));
         setLayerType(LAYER_TYPE_HARDWARE, null);
     }
@@ -77,7 +74,7 @@ final class Vague extends View {
                 // la couche du fond est la plus haute : on floute tout ce qu'elle couvre
                 tracer(i, w, h, t);
                 int calque = c.saveLayer(0, 0, w, h, null);
-                c.drawPath(chemin, masque);          // forme douce : le flou s'y fond
+                c.drawPath(chemin, masque);          // forme de la vague (bords nets, comme sur Fire OS 6)
                 float dy = -getTop() - getTranslationY();
                 for (int k = 0; k < 2; k++) {
                     android.widget.ImageView v = source.vue(k);
